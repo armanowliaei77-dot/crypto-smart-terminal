@@ -1,0 +1,4 @@
+# Copy to .dev.vars for LOCAL ONLY. Never commit real values.
+APP_TOKEN=replace-with-long-random-token
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=

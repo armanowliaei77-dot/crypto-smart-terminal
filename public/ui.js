@@ -1,0 +1,33 @@
+(function(){
+var view="chart",got={},FA={doji:"دوجی",dragonfly_doji:"دوجی سنجاقک",gravestone_doji:"دوجی سنگ‌قبر",long_legged_doji:"دوجی پایه‌بلند",hammer:"همر",hanging_man:"هنگینگ من",inverted_hammer:"همر معکوس",shooting_star:"ستاره دنباله‌دار",bullish_marubozu:"ماروبوزو صعودی",bearish_marubozu:"ماروبوزو نزولی",spinning_top:"فرفره",bullish_engulfing:"انگالف صعودی",bearish_engulfing:"انگالف نزولی",bullish_harami:"هارامی صعودی",bearish_harami:"هارامی نزولی",piercing_line:"خط نافذ",dark_cloud_cover:"ابر سیاه",tweezer_bottom:"کف انبرکی",tweezer_top:"سقف انبرکی",morning_star:"ستاره صبحگاهی",evening_star:"ستاره عصرگاهی",three_white_soldiers:"سه سرباز سفید",three_black_crows:"سه کلاغ سیاه",head_shoulders:"سر و شانه",inverse_head_shoulders:"سر و شانه معکوس",double_top:"سقف دوقلو",double_bottom:"کف دوقلو",triple_top:"سقف سه‌قلو",triple_bottom:"کف سه‌قلو",ascending_triangle:"مثلث صعودی",descending_triangle:"مثلث نزولی",symmetrical_triangle:"مثلث متقارن",rising_wedge:"کنج صعودی",falling_wedge:"کنج نزولی",bull_flag:"پرچم صعودی",bear_flag:"پرچم نزولی"};
+var st=document.createElement("style");st.textContent=".subnav{display:flex;gap:4px;margin:12px 0;position:sticky;top:0;z-index:5;background:#0d1116;padding:6px 0}.subnav button{flex:1;padding:10px 4px;background:none;color:#aab4c0;border:0;border-bottom:2px solid #232d38;font:inherit}.subnav button[aria-selected=true]{color:#fff;border-bottom-color:#f0b90b}[data-g].off{display:none!important}.card-wrap{position:relative;min-width:0}.card-wrap>.card{padding-right:42px}.remove-pair{position:absolute;z-index:2;top:7px;right:7px;width:27px;height:27px;border:1px solid #4b3438;border-radius:8px;background:#25191d;color:#ff8b93;font:700 19px/1 sans-serif;cursor:pointer;display:grid;place-items:center}.remove-pair:hover{background:#46252c;border-color:#d85b67;color:#fff}.remove-pair:focus-visible{outline:2px solid #f0b90b;outline-offset:2px}";document.head.appendChild(st);
+function closed(tf){var d=S.data[S.sel];return d&&d[tf]?splitClosed(d[tf],tf).closed:[]}
+function load(sym,tf){var d=S.data[sym]=S.data[sym]||{};var key=sym+tf;if(d[tf]&&Date.now()-got[key]<60000)return Promise.resolve();
+ return fetch("https://data-api.binance.vision/api/v3/klines?symbol="+sym+"&interval="+tf+"&limit=500").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(raw){d[tf]=parseKlines(raw);got[key]=Date.now()})}
+function entryHtml(){var c15=closed("15m"),d1=closed("1d"),h1=closed("1h"),h4=closed("4h");
+ if(!c15.length||!h1.length)return"<p>15m / 1H data not loaded.</p>";
+ if(Date.now()-c15[c15.length-1].t>2*900000||!h4.length||Date.now()-h4[h4.length-1].t>2*14400000)return"<p><b>STALE</b>: no entry suggestion.</p>";
+ function side(c){var e=emaArr(c.map(function(x){return x.c}),50),v=e[e.length-1];return v==null?0:c[c.length-1].c>v?1:-1}
+ var dir=d1.length&&side(d1)===side(h1)?side(d1):0,px=c15[c15.length-1].c,z=computeZones(h4);
+ var zone=z.ob.concat(z.fvg).filter(function(x){return x.dir===dir&&x.mitigatedAt==null}).sort(function(a,b){return Math.abs((a.lo+a.hi)/2-px)-Math.abs((b.lo+b.hi)/2-px)})[0];
+ var chartPats=CandlePatterns.detectChartPatterns(h4),r=CandlePatterns.entryModel(c15,zone,dir,{higherTimeframePatterns:chartPats});S.entry15={sym:S.sel,r:r};
+ var pats=[];for(var i=c15.length-4;i<c15.length;i++)CandlePatterns.detect(c15,i).forEach(function(p){pats.push(FA[p.id]+" ("+p.id.replace(/_/g," ")+")")});
+ var cp=chartPats.map(function(p){return (FA[p.id]||p.id.replace(/_/g," "))+" — "+(p.state==="CONFIRMED"?"تأییدشده":"در حال شکل‌گیری")+(p.breakIndex!=null?" · "+fmtDate(h4[p.breakIndex].t):"")});
+ return"<p><b>"+r.state+"</b> "+(r.side||"")+"<br>"+esc(r.why)+"</p>"+(r.entry?"<p>Entry "+fmtP(r.entry)+" · SL "+fmtP(r.stop)+" · TP "+fmtP(r.target)+" (2R, before costs)</p>":"")+"<p>الگوهای کندلی اخیر 15m: "+(pats.join("، ")||"—")+"</p><p>الگوهای نموداری 4H: "+(cp.join("، ")||"—")+"</p><p class='mut small'>Chart-pattern states are geometric observations; only a confirmed close is a breakout. The 15m model remains experimental and requires separate out-of-sample validation.</p>"}
+/* TP/SL rectangles represent only journaled open paper positions. A closed or merely proposed setup must not leave stale blocks on the chart. */
+window.posLevels=function(){return S.journal.filter(function(j){return j.sym===S.sel&&j.status==="open"})[0]||null};
+window.drawPos=function(ctx,Y,left,w){var p=posLevels();if(!p)return;var x=left+w*.72,W=w*.28;
+ [[p.target,"22,199,132","TP"],[p.stop,"234,57,67","SL"]].forEach(function(z){var a=Y(p.entry),b=Y(z[0]);ctx.fillStyle="rgba("+z[1]+",.25)";ctx.fillRect(x,Math.min(a,b),W,Math.abs(a-b));ctx.fillStyle="rgb("+z[1]+")";ctx.fillText(z[2]+" "+fmtP(z[0]),x+4,b+(b<a?11:-4))});
+ ctx.fillStyle="#fff";ctx.fillRect(x,Y(p.entry),W,1);ctx.fillText("Entry · R:R "+(Math.abs(p.target-p.entry)/Math.abs(p.entry-p.stop)).toFixed(1),x+4,Y(p.entry)-4)};
+function arrange(){var el=document.getElementById("detail"),tools=document.getElementById("chartTools");if(!el||!tools||el.querySelector(".subnav"))return;
+ var g=null,grid=0,kids=Array.prototype.slice.call(el.children);
+ kids.forEach(function(k){if(k===tools)g="chart";if(k.classList.contains("grid2"))g=++grid===1?"signal":"plan";else if(grid===2)g="data";if(g)k.setAttribute("data-g",g)});
+ var nav=document.createElement("div");nav.className="subnav";
+ [["chart","نمودار"],["signal","سیگنال"],["entry","ورود 15m"],["plan","طرح و ریسک"],["data","اندیکاتور"]].forEach(function(v){var b=document.createElement("button");b.textContent=v[1];b.dataset.v=v[0];b.onclick=function(){view=v[0];show();if(view==="chart")drawChart()};nav.appendChild(b)});
+ el.insertBefore(nav,tools);var p=document.createElement("div");p.className="panel";p.setAttribute("data-g","entry");p.innerHTML=entryHtml();el.appendChild(p);show();
+ var sym=S.sel;Promise.all([load(sym,"1h"),load(sym,"15m")]).then(function(){if(sym===S.sel&&p.isConnected){p.innerHTML=entryHtml();if(view==="chart")drawChart()}}).catch(function(){if(p.isConnected)p.innerHTML="<p>Could not load 15m / 1H data.</p>"})}
+function show(){Array.prototype.forEach.call(document.querySelectorAll("#detail [data-g]"),function(k){k.classList.toggle("off",k.getAttribute("data-g")!==view)});Array.prototype.forEach.call(document.querySelectorAll(".subnav button"),function(b){b.setAttribute("aria-selected",b.dataset.v===view)})}
+var orig=window.renderDetail;window.renderDetail=function(){var r=orig.apply(this,arguments);arrange();if(view==="chart")drawChart();return r};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-tf]");if(!b)return;var tf=b.getAttribute("data-tf");if(tf==="1h"||tf==="15m")load(S.sel,tf).then(function(){renderDetail()})},true);
+if(S.sel)renderDetail();
+})();
